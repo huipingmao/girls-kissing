@@ -3,7 +3,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
-#include <malloc.h>
+// #include <malloc.h>
 #include <math.h>
 
 // #define RAYGUI_IMPLEMENTATION
@@ -107,10 +107,71 @@ Camera2D camera = {0};
 Vector2 mouse_init_pos;
 Rectangle new = {0};
 
+int tile_size = 20;
+
+void snap_new_rectangle_to_grid (Rectangle *new)
+{
+	// find closest number divisable by grid size for x y w h
+	// resize rectangle to those coordinates
+	// w has to be at least one grid size larger than x (same for y and h)
+
+	int start = tile_size + 1;
+
+	int lower_val_x = start;
+	int lower_val_y = start;
+	int lower_val_width = start;
+	int lower_val_height = start;
+
+	for (int i = -tile_size; i <= tile_size; i++) {
+
+
+		if (((int)new->x + i) % tile_size == 0) {
+			// printf("grid x = %d\n", (int)new->x + i);
+			if (lower_val_x == start || abs(lower_val_x) > abs(new->x - abs(i)) ) {
+				lower_val_x = i;
+				// if (i >= 0) lower_val_x = i;
+				// if (i < 0) lower_val_x = -i;
+			}
+		}
+		if (((int)new->y + i) % tile_size == 0) {
+			if (lower_val_y == start || abs(lower_val_y) > abs(new->y - abs(i)) ) {
+				lower_val_y = i;
+				// if (i >= 0) lower_val_y = i;
+				// if (i < 0) lower_val_y = -i;
+			}
+		}
+		if (((int)new->width + i) % tile_size == 0) {
+			if (lower_val_width == start || abs(lower_val_width) > abs(new->width - abs(i)) ) {
+				lower_val_width = i;
+				// if (i >= 0) lower_val_width = i;
+				// if (i < 0) lower_val_width = -i;
+			}
+		}
+		if (((int)new->height + i) % tile_size == 0) {
+			if (lower_val_height == start || abs(lower_val_height) > abs(new->height - abs(i)) ) {
+				lower_val_height = i;
+				// if (i >= 0) lower_val_height = i;
+				// if (i < 0) lower_val_height = -i;
+			}
+		}
+
+	}
+
+	new->x = (int)new->x + lower_val_x;
+	new->y = (int)new->y + lower_val_y;
+	if ((int)new->width + lower_val_width == 0) new->width = tile_size;
+	else new->width = (int)new->width + lower_val_width;
+	if ((int)new->height  + lower_val_height == 0) new->height = tile_size;
+	else new->height = (int)new->height + lower_val_height;
+
+}
+
+int snap_to_grid = 0;
 void draw_new_rectangle (Rectangle *rec_to_add)
 {
 	Vector2 mouse_pos = GetScreenToWorld2D(GetMousePosition(), camera);
 	// printf("x mp %f y mp %f\n", mouse_pos.x, mouse_pos.y);
+
 
 	DrawRectangleRec(*rec_to_add, (Color){0x22, 0x77, 0x22, 0xcc});
 	if (IsMouseButtonPressed(MOUSE_LEFT_BUTTON)) {
@@ -133,7 +194,7 @@ void draw_new_rectangle (Rectangle *rec_to_add)
 			// 	GetMouseY() - mouse_init_pos.y
 			// };
 			// DrawRectangleRec(new, (Color){0xaa, 0x00, 0x00, 0x77});
-			DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
+			// DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
 		}
 		else if (mouse_pos.x - mouse_init_pos.x > 0 && mouse_pos.y - mouse_init_pos.y < 0) {
 		// else if (GetMouseX() - mouse_init_pos.x > 0 && GetMouseY() - mouse_init_pos.y < 0) {
@@ -151,7 +212,7 @@ void draw_new_rectangle (Rectangle *rec_to_add)
 			// 	mouse_init_pos.y - GetMouseY()
 			// };
 			// DrawRectangleRec(new, (Color){0xaa, 0x00, 0x00, 0x77});
-			DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
+			// DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
 		}
 		else if (mouse_pos.x - mouse_init_pos.x < 0 && mouse_pos.y - mouse_init_pos.y < 0) {
 		// else if (GetMouseX() - mouse_init_pos.x < 0 && GetMouseY() - mouse_init_pos.y < 0) {
@@ -168,7 +229,7 @@ void draw_new_rectangle (Rectangle *rec_to_add)
 			// 	mouse_init_pos.y - GetMouseY() 
 			// };
 			// DrawRectangleRec(new, (Color){0xaa, 0x00, 0x00, 0x77});
-			DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
+			// DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
 		}
 		else {
 			new = (Rectangle) { 
@@ -183,8 +244,10 @@ void draw_new_rectangle (Rectangle *rec_to_add)
 			// 	GetMouseX() - mouse_init_pos.x,
 			// 	GetMouseY() - mouse_init_pos.y
 			// };
-			DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
+			// DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
 		}
+		if (snap_to_grid) snap_new_rectangle_to_grid(&new); 
+		DrawRectangleRec(new, (Color){0x33, 0x33, 0x33, 0x77});
 	}
 
 	if (IsMouseButtonReleased(MOUSE_LEFT_BUTTON)) {
@@ -218,11 +281,15 @@ void draw_grid (void)
 	// draw a fucking grid
 	Color color = (Color){0x33,0x33,0x33,0xff};
 
-	for (int i = -100; i < 100; i++) {
-		DrawLine(-2000, i * 20, 2000, i * 20, color);
+	if (tile_size == 0) return;
+
+	for (int i = -300; i < 300; i++) {
+		// DrawLine(-6000, i * tile_size, 6000, i * tile_size, color);
+		DrawLine(-300 * tile_size, i * tile_size, 300 * tile_size, i * tile_size, color);
 	}
-	for (int i = -100; i < 100; i++) {
-		DrawLine(i * 20, -2000, i * 20, 2000, color);
+	for (int i = -300; i < 300; i++) {
+		// DrawLine(i * tile_size, -6000, i * tile_size, 6000, color);
+		DrawLine(i * tile_size, -300 * tile_size, i * tile_size, 300 * tile_size, color);
 	}
 
 }
@@ -239,8 +306,8 @@ int main (int argc, char *argv[])
 
 	Font mona = LoadFontEx("resources/MonaspaceRadonFrozen-Regular.ttf", 20, 0, 250);
 	// Texture2D background = LoadTexture("./resources/sprites/morgen1.png");
-	// Texture2D background = LoadTexture("./resources/sprites/hoshi.png");
-	Texture2D background = LoadTexture("./resources/sprites/blackclouds.png");
+	Texture2D background = LoadTexture("./resources/sprites/hoshi.png");
+	// Texture2D background = LoadTexture("./resources/sprites/blackclouds.png");
 
 
 	// camera.target = (Vector2) {0, 0};
@@ -256,6 +323,10 @@ int main (int argc, char *argv[])
 
 	if (argc == 1) { puts("no level files provided"); exit(EXIT_SUCCESS); }
 	load_rectangles(argv[1]);
+
+
+	int should_save = 0;
+	// int should_save = 1;
 
 	while (!WindowShouldClose()) {
 		// if (IsKeyDown(KEY_ESCAPE)) CloseWindow();
@@ -273,9 +344,9 @@ int main (int argc, char *argv[])
 		// DrawTexturePro(background, (Rectangle) {0,0,1448,741}, (Rectangle) {0,0,(float)GetRenderWidth(),(float)GetScreenHeight()}, (Vector2) {0,0}, 0.0f, (Color) {255,255,255,150});
 
 		// DrawTexturePro(background, (Rectangle) {0,0,(float)GetRenderWidth()/1.2,(float)GetScreenHeight()/1.2}, (Rectangle) {0,0,(float)GetRenderWidth(),(float)GetScreenHeight()}, (Vector2) {0,0}, 0.0f, (Color) {255,255,255,50});
-		// DrawTexturePro(background, (Rectangle) {0,0,(float)GetRenderWidth()*2,(float)GetScreenHeight()*2}, (Rectangle) {0,0,(float)GetRenderWidth(),(float)GetScreenHeight()}, (Vector2) {0,0}, 0.0f, (Color) {255,255,255,100});
+		DrawTexturePro(background, (Rectangle) {0,0,(float)GetRenderWidth()*2,(float)GetScreenHeight()*2}, (Rectangle) {0,0,(float)GetRenderWidth(),(float)GetScreenHeight()}, (Vector2) {0,0}, 0.0f, (Color) {255,255,255,100});
 		// DrawTexturePro(background, (Rectangle) {0,0,1200,900,}, (Rectangle) {0,0,(float)GetRenderWidth(),(float)GetScreenHeight()}, (Vector2) {0,0}, 0.0f, (Color) {255,255,255,100});
-		DrawTexturePro(background, (Rectangle) {0,0,3042,2027,}, (Rectangle) {0,0,(float)GetRenderWidth(),(float)GetScreenHeight()}, (Vector2) {0,0}, 0.0f, (Color) {255,255,255,100});
+		// DrawTexturePro(background, (Rectangle) {0,0,3042,2027,}, (Rectangle) {0,0,(float)GetRenderWidth(),(float)GetScreenHeight()}, (Vector2) {0,0}, 0.0f, (Color) {255,255,255,100});
 
 		if (IsKeyDown(KEY_LEFT_CONTROL)) {
 			if (GetMouseWheelMove() > 0) camera.zoom += 0.15;
@@ -301,26 +372,31 @@ int main (int argc, char *argv[])
 			selected_rec = -1;
 		}
 
+		if (IsKeyPressed(KEY_G)) { // snap to grid toggle
+			if (snap_to_grid) snap_to_grid = 0;
+			else snap_to_grid = 1;
+		}
+
 		if (mode == 1 && selected_rec != -1) {
 			if (IsKeyDown(KEY_LEFT_SHIFT)) {
 				if (IsKeyDown(KEY_LEFT_CONTROL)) {
 					// increase rectangle size
-					if (IsKeyPressed(KEY_W)) { all_recs.item[selected_rec].height += 10; all_recs.item[selected_rec].y -= 10; }
-					if (IsKeyPressed(KEY_S)) { all_recs.item[selected_rec].height += 10; }
-					if (IsKeyPressed(KEY_A)) { all_recs.item[selected_rec].width += 10; all_recs.item[selected_rec].x -= 10; }
-					if (IsKeyPressed(KEY_D)) { all_recs.item[selected_rec].width += 10; }
+					if (IsKeyPressed(KEY_W)) { all_recs.item[selected_rec].height += tile_size; all_recs.item[selected_rec].y -= tile_size; }
+					if (IsKeyPressed(KEY_S)) { all_recs.item[selected_rec].height += tile_size; }
+					if (IsKeyPressed(KEY_A)) { all_recs.item[selected_rec].width += tile_size; all_recs.item[selected_rec].x -= tile_size; }
+					if (IsKeyPressed(KEY_D)) { all_recs.item[selected_rec].width += tile_size; }
 				} else if (IsKeyDown(KEY_LEFT_ALT)) {
 					// decrease rectangle size
-					if (IsKeyPressed(KEY_W)) { all_recs.item[selected_rec].height -= 10; }
-					if (IsKeyPressed(KEY_S)) { all_recs.item[selected_rec].height -= 10; all_recs.item[selected_rec].y += 10; }
-					if (IsKeyPressed(KEY_A)) { all_recs.item[selected_rec].width -= 10;  }
-					if (IsKeyPressed(KEY_D)) { all_recs.item[selected_rec].width -= 10; all_recs.item[selected_rec].x += 10; }
+					if (IsKeyPressed(KEY_W)) { all_recs.item[selected_rec].height -= tile_size; }
+					if (IsKeyPressed(KEY_S)) { all_recs.item[selected_rec].height -= tile_size; all_recs.item[selected_rec].y += tile_size; }
+					if (IsKeyPressed(KEY_A)) { all_recs.item[selected_rec].width -= tile_size;  }
+					if (IsKeyPressed(KEY_D)) { all_recs.item[selected_rec].width -= tile_size; all_recs.item[selected_rec].x += tile_size; }
 				} else {
 					// move rectangle
-					if (IsKeyPressed(KEY_W)) { all_recs.item[selected_rec].y -= 10; }
-					if (IsKeyPressed(KEY_S)) { all_recs.item[selected_rec].y += 10; }
-					if (IsKeyPressed(KEY_A)) { all_recs.item[selected_rec].x -= 10; }
-					if (IsKeyPressed(KEY_D)) { all_recs.item[selected_rec].x += 10; }
+					if (IsKeyPressed(KEY_W)) { all_recs.item[selected_rec].y -= tile_size; }
+					if (IsKeyPressed(KEY_S)) { all_recs.item[selected_rec].y += tile_size; }
+					if (IsKeyPressed(KEY_A)) { all_recs.item[selected_rec].x -= tile_size; }
+					if (IsKeyPressed(KEY_D)) { all_recs.item[selected_rec].x += tile_size; }
 				}
 			} else {
 				if (IsKeyDown(KEY_LEFT_CONTROL)) {
@@ -362,10 +438,13 @@ int main (int argc, char *argv[])
 		// }
 		// printf("\n");
 
-		if (IsKeyPressed(KEY_ONE)) mode = 0;
-		if (IsKeyPressed(KEY_TWO)) mode = 1;
-		if (IsKeyPressed(KEY_THREE)) mode = 2;
+		if (IsKeyPressed(KEY_ONE)) mode = 0; // draw
+		if (IsKeyPressed(KEY_TWO)) mode = 1; // edit
+		if (IsKeyPressed(KEY_THREE)) mode = 2; // dump
 		if (IsKeyPressed(KEY_T)) camera.target = (Vector2) {0};
+
+		if (IsKeyPressed(KEY_I) && tile_size < 1000) tile_size += 10;
+		if (IsKeyPressed(KEY_U) && tile_size > 0) tile_size -= 10;
 
 
 		BeginMode2D(camera);
@@ -400,6 +479,9 @@ int main (int argc, char *argv[])
 		DrawTextEx(mona, TextFormat("rectangle number: %d\n", all_recs.size), (Vector2){ 1.0f, 1.0f }, (float)mona.baseSize, 2, GREEN); 
 		DrawTextEx(mona, TextFormat("file opened: \"%s\"\n", argv[1]), (Vector2){ 1.0f, 121.0f }, (float)mona.baseSize, 2, RED); 
 		DrawTextEx(mona, TextFormat("selected rec %d\n", selected_rec), (Vector2){ 1.0f, 21.0f }, (float)mona.baseSize, 2, GREEN); 
+		DrawTextEx(mona, TextFormat("grid size: %d", tile_size), (Vector2){ 1.0f, 141.0f }, (float)mona.baseSize, 2, RED); 
+		DrawTextEx(mona, TextFormat("should save: %d", should_save), (Vector2){ 1.0f, 161.0f }, (float)mona.baseSize, 2, RED); 
+		DrawTextEx(mona, TextFormat("grid snap: %d", snap_to_grid), (Vector2){ 1.0f, 181.0f }, (float)mona.baseSize, 2, RED); 
 
 		DrawTextEx(mona, TextFormat("(%.0f %.0f)", GetScreenToWorld2D(GetMousePosition(), camera).x, GetScreenToWorld2D(GetMousePosition(), camera).y), (Vector2){ GetMouseX(), GetMouseY() - 25}, (float)mona.baseSize, 2, WHITE); 
 		// DrawTextEx(mona, TextFormat("(x %.0f y %.0f w %.0f h %.0f)", rec_to_add.x, rec_to_add.y, rec_to_add.width, rec_to_add.height), (Vector2){ GetMouseX(), GetMouseY() - 45}, (float)mona.baseSize, 1, GRAY);
@@ -430,10 +512,16 @@ int main (int argc, char *argv[])
 
 		// printf("x %f y %f\n", GetMouseX() - mouse_init_pos.x, GetMouseY() - mouse_init_pos.y);
 		// printf("x %f y %f w %f h %f\n\n", new.x, new.y, new.width, new.height);
+		if (IsKeyPressed(KEY_P)) {
+			if (should_save) should_save = 0;
+			else should_save = 1;
+		}
 	}
 
-	save_rectangles(argv[1]);
+	if (should_save) save_rectangles(argv[1]);
 	CloseWindow();
+	if (should_save) puts("level was saved");
+	else puts("level was not saved");
 
 	return 0;
 }

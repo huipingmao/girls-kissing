@@ -6,25 +6,55 @@
 #include <fstream>
 #include <cstdio>
 
+enum object_attribute { NORMAL, ICE, KILL, NOCLIP, JUMP_PAD, BALL, PICKUP, BUTTON, HIDDEN, PUSHABLE };
+
 class Platform {
 public:
+	// Vector2 pos;
 	Vector2 vel;
 	Rectangle hitbox;
 	Texture2D texture;
 	Color color = WHITE;
+	int attributes[];
 
-	void update_platform_pos ()
+	void update_pos ()
 	{
 		hitbox.x += vel.x * GetFrameTime();
 		hitbox.y += vel.y * GetFrameTime();
+
+		// pos.x += vel.x * GetFrameTime();
+		// pos.y += vel.y * GetFrameTime();
+		// hitbox.x = pos.x;
+		// hitbox.y = pos.y;
+	};
+};
+
+class Decoration {
+	Vector2 pos;
+	Texture2D texture;
+};
+
+class Game_object { // things like jump pads and ballz
+	Vector2 pos;
+	Vector2 vel;
+	Rectangle hitbox;
+	Texture2D texture;
+	int attributes[];
+
+	void gravity ();
+
+	void update_pos ()
+	{
+		pos.x += vel.x * GetFrameTime();
+		pos.y += vel.y * GetFrameTime();
+		hitbox.x = pos.x;
+		hitbox.y = pos.y;
 	};
 };
 
 void read_level_file (char *file_path, std::vector<Platform> *platforms)
 {
-	// std::ifstream f(file_path);
 	FILE *f = fopen(file_path ,"r");
-	// char ch;
 	Rectangle tmp = {0};
 
 	char sign = fgetc(f);
@@ -32,9 +62,8 @@ void read_level_file (char *file_path, std::vector<Platform> *platforms)
 		if (sign == '{') {
 			fscanf(f, "%f, %f, %f, %f}\n", &tmp.x, &tmp.y, &tmp.width, &tmp.height);
 			platforms->push_back((Platform){(Vector2){0, 0}, tmp, NULL});
-			puts ("%%\t\tINFO\t\t%% added platform");
+			printf(" %%        INFO        %% added platform from level file \"%s\"\n", file_path);
 		}
-		// if (sign == '\n') sign = fgetc(f);
 		sign = fgetc(f);
 	}
 	fclose(f);
@@ -160,7 +189,6 @@ public:
 
 	bool collision_resolution_v2 (Platform *platform, int index) {
 		if (CheckCollisionRecs(hitbox, platform->hitbox)) {
-
 			bool within_x; if (
 				platform->hitbox.x > prev_pos.x
 				&&
@@ -190,13 +218,15 @@ public:
 			} // moving platforms update
 			else if (prev_pos.y != pos.y && within_x) {
 				pos.y = prev_pos.y;
-				y_vel = 0;
+				// y_vel = 0;
 				// is_grounded = true;
 				// if (prev_pos.y == pos.y) {
-				if (prev_pos.y <= pos.y) {
+				// if (prev_pos.y <= pos.y) {
+				if (y_vel > 0) {
 					index_of_platform_that_set_true_grounded_state = index;
 					is_grounded = true;
 				}
+				y_vel = 0;
 			}
 
 			if (platform->vel.x < 0 && x_vel >= 0 && !within_x) { pos.x = platform->hitbox.x - hitbox.width - 1; /*return true;*/ } // moving platforms update
@@ -239,7 +269,7 @@ public:
 
 	}
 
-	void collision_detection (std::vector<Platform> &platforms) {
+	void collision_detection (std::vector<Platform> &platforms) { // TODO add game objects
 		std::vector< std::pair<int, float> > possible_collisions_list;
 		for (unsigned int i = 0; i < std::size(platforms); i++) {
 			// platforms[i].color = WHITE;
@@ -285,9 +315,6 @@ public:
 		if (animation_time > 0) return;
 		if (animation_time <= 0 && animation_forward) animation_frame++;
 		else if (animation_time <= 0) animation_frame--;
-		// if (animation_frame < to) { animation_forward = true; animation_frame++;  return; }
-		// if (animation_frame > to) { animation_forward = true; animation_frame++;  return; }
-		// if (animation_frame > from) { animation_forward = false; animation_frame--; animation_frame = from; return; }
 	};
 };
 
@@ -303,7 +330,9 @@ int main ()
 	SetExitKey(KEY_ESCAPE);
 
 
-	Font mona = LoadFontEx("resources/MonaspaceRadonFrozen-Regular.ttf", 20, 0, 250);
+	// Font mona = LoadFontEx("resources/MonaspaceRadonFrozen-Regular.ttf", 20, 0, 250);
+	Font mona = LoadFontEx("resources/Px437_IBM_EGA_8x14.ttf", 20, 0, 250);
+	// Font mona = LoadFontEx("resources/Px437_Verite_9x8.ttf", 20, 0, 250);
 	// Texture2D girls_kissing = LoadTexture("resources/sprites/bokita.png");
 	Texture2D kita_idle = LoadTexture("resources/sprites/kita-new.png");
 	Texture2D nijika = LoadTexture("resources/sprites/nijika.gif");
@@ -363,6 +392,10 @@ int main ()
 	float camera_y_follow = player.pos.y + player.hitbox.height / 2;
 	// float camera_steps = 0;
 
+	// Rectangle magnet = {-50, -20, 150, 150};
+	Rectangle magnet = {-100, -150, 300, 300};
+	platforms.push_back((Platform){(Vector2) {0, 0}, (Rectangle){magnet.x + magnet.width/2 - 50, magnet.y + magnet.height/2 - 10, 80, 20}, nijika});
+
 	while (!WindowShouldClose()) {
 
 		frame++;
@@ -396,39 +429,8 @@ int main ()
 		if (player.is_grounded) { player.is_truly_grounded = true; player.truly_grounded_counter = 1; }
 		else if (!player.is_grounded && player.truly_grounded_counter) { player.truly_grounded_counter--; }
 		else { player.is_truly_grounded = false; }
+
 		// printf("player TRULY grounded %d\n", player.is_truly_grounded);
-		// printf("platform that set..... %d\n", player.index_of_platform_that_set_true_grounded_state);
-	
-		// player.truly_grounded_counter = 1;
-		// player.update_pos();
-
-		// if (player.is_grounded) player.coyote = 8;
-		// else if (player.coyote && !player.is_grounded) player.coyote--;
-		// if (player.is_truly_grounded) player.coyote = 8;
-		// 
-		// if (player.is_grounded) player.coyote = 100;
-		// if (!player.is_truly_grounded) player.coyote = 100;
-		// else if (player.coyote && !player.is_truly_grounded) player.coyote--;
-		// if (player.coyote) player.coyote--;
-
-		// if (player.gravity_accel != 20) player.gravity_accel += 0.2;
-		// if (player.gravity_accel > 20 || player.gravity_accel < 0) player.gravity_accel = 20;
-		// if (!player.is_grounded && !player.coyote) { player.gravity(); }
-		// if (!player.coyote) player.gravity();
-		// if (player.coyote) player.is_grounded = true;
- 
-		// if (IsKeyReleased(KEY_SPACE)) { player.can_jump = true; }
-		// if (IsKeyDown(KEY_SPACE) && player.is_grounded && player.can_jump || IsKeyDown(KEY_SPACE) && player.coyote && player.can_jump) { 
-		// 	player.jump(); player.is_grounded = false; player.coyote = 0; 
-		// 	if (player.facing == 'r') player.animation_frame = 2;
-		// 	// PlaySound(sound[std::rand() % (0 - 5)]);
-		// 	// else player.animation_frame = 3;
-		// 	// PlaySound(sound[2]);
-		// 	// PlaySound(sound[4]);
-		// 	// PlaySound(sound[0]);
-		// 	// PlaySound(sound);
-		// 	player.gravity_accel = 0;
-		// }
 
 		// if (player.coyote) player.coyote--;
 		if (player.gravity_accel != 20) player.gravity_accel += 0.2;
@@ -458,7 +460,7 @@ int main ()
 
 		player.move_left_right(dir);
 
-		player.update_pos();
+		// player.update_pos();
 
 		if (camera_x_follow < player.pos.x + player.hitbox.width / 2 - 20) camera_x_follow = player.pos.x + player.hitbox.width / 2 - 20;
 		if (camera_x_follow > player.pos.x + player.hitbox.width / 2 + 20) camera_x_follow = player.pos.x + player.hitbox.width / 2 + 20;
@@ -472,7 +474,14 @@ int main ()
 		else if (player.is_truly_grounded && camera_y_follow > player.pos.y + player.hitbox.height / 2 + 20) camera_y_follow -= 1; // camera up
 		else if (camera_y_follow > player.pos.y + player.hitbox.height / 2 + 80) camera_y_follow -= 1; // camera up
 
+		if (CheckCollisionRecs(player.hitbox, magnet) && IsKeyDown(KEY_W)) {
+			if (player.hitbox.x + player.hitbox.width / 2 > magnet.x + magnet.width / 2) player.x_vel -= 10; 
+			if (player.hitbox.x + player.hitbox.width / 2 < magnet.x + magnet.width / 2) player.x_vel += 10; 
+			if (player.hitbox.y + player.hitbox.width / 2 > magnet.y + magnet.width / 2) { player.y_vel -= 100; } // pull up 
+			if (player.y_vel < -450) player.y_vel = -450;
+		}
 
+		player.update_pos();
 
 		// camera.target = (Vector2) {camera_x_follow, player.pos.y + 30};
 		camera.target = (Vector2) {camera_x_follow, camera_y_follow};
@@ -505,6 +514,7 @@ int main ()
 
 		// DrawRectangleRec(player.scanbox, Color{0x00, 0xcc, 0x00, 0x44});
 		// DrawRectangleRec(player.hurtbox, Color{0xcc, 0x00, 0x00, 0x88});
+		DrawRectangleRec(magnet, Color{0x00, 0x00, 0xff, 0x55});
 
 		if (player.animation_time <= 0) { player.animation_time = 120;}
 		else player.animation_time--;	
@@ -538,7 +548,7 @@ int main ()
 			int index = 0;
 			for (auto i : platforms) {
 				// DrawRectangleRec(i.hitbox, i.color);
-				platforms[index].update_platform_pos();
+				platforms[index].update_pos();
 				// DrawRectangleRec(i.hitbox, Color{0x87, 0x67, 0x60, 0xff});
 				// DrawRectangleRec(i.hitbox, Color{0xff, 0xff, 0xff, 0xaa});
 				// DrawRectangleRec(i.hitbox, Color{0xaa, 0x67, 0xc2, 0xff});
