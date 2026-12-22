@@ -6,16 +6,19 @@
 #include <fstream>
 #include <cstdio>
 
-enum object_attribute { NORMAL, ICE, KILL, NOCLIP, JUMP_PAD, BALL, PICKUP, BUTTON, HIDDEN, PUSHABLE };
+enum object_attribute {ICE, KILL, NOCLIP, BOUNCE, PICKUP, BUTTON, HIDDEN, PUSHABLE};
+enum object_type {PLATFORM, JUMP_PAD};
 
-class Platform {
-public:
+// std::vector<Rectangle *> Game_object_hitbox_array; // refrences to every hitbox of all objects decorations excluded
+std::vector< std::pair<Rectangle *, int> > Game_object_hitbox_array; // refrences to every hitbox of all objects decorations excluded
+
+struct Platform {
 	// Vector2 pos;
 	Vector2 vel;
 	Rectangle hitbox;
 	Texture2D texture;
 	Color color = WHITE;
-	int attributes[];
+	int attributes[5];
 
 	void update_pos ()
 	{
@@ -29,28 +32,28 @@ public:
 	};
 };
 
-class Decoration {
+struct Decoration {
 	Vector2 pos;
 	Texture2D texture;
 };
 
-class Game_object { // things like jump pads and ballz
-	Vector2 pos;
-	Vector2 vel;
-	Rectangle hitbox;
-	Texture2D texture;
-	int attributes[];
+// class Game_object { // things like jump pads and ballz
+// 	Vector2 pos;
+// 	Vector2 vel;
+// 	Rectangle hitbox;
+// 	Texture2D texture;
+// 	int attributes[3];
 
-	void gravity ();
+// 	void gravity ();
 
-	void update_pos ()
-	{
-		pos.x += vel.x * GetFrameTime();
-		pos.y += vel.y * GetFrameTime();
-		hitbox.x = pos.x;
-		hitbox.y = pos.y;
-	};
-};
+// 	void update_pos ()
+// 	{
+// 		pos.x += vel.x * GetFrameTime();
+// 		pos.y += vel.y * GetFrameTime();
+// 		hitbox.x = pos.x;
+// 		hitbox.y = pos.y;
+// 	};
+// };
 
 void read_level_file (char *file_path, std::vector<Platform> *platforms)
 {
@@ -58,27 +61,44 @@ void read_level_file (char *file_path, std::vector<Platform> *platforms)
 	Rectangle tmp = {0};
 
 	char sign = fgetc(f);
+	int index = 0;
 	while (sign != EOF) {
 		if (sign == '{') {
 			fscanf(f, "%f, %f, %f, %f}\n", &tmp.x, &tmp.y, &tmp.width, &tmp.height);
 			platforms->push_back((Platform){(Vector2){0, 0}, tmp, NULL});
+
+			// Game_object_hitbox_array.push_back(&(*platforms)[index].hitbox);
+			Game_object_hitbox_array.push_back({&(*platforms)[index].hitbox, PLATFORM});
+
 			printf(" %%        INFO        %% added platform from level file \"%s\"\n", file_path);
+			index++;
 		}
 		sign = fgetc(f);
 	}
 	fclose(f);
-
+	// sample line from level file
+	// {340.000000, 500.000000, 40.000000, 20.000000}
+	//  x           y           w          h
+	//
+	// new things
+	// {type, id, 340.000000, 500.000000, 40.000000, 20.000000, <texture_name>, attributes ...}
+	// |      |   |.....................  |...................                  |
+	// |      |   > position              > size                                > object attribs like is it pushable
+	// |      > object id
+	// > object type eg platform, decoration
 }
 
-class Player {
+struct Player {
 private:
 	char my_email[16] = "joe@mail.com";
 public:
 	Vector2 pos = (Vector2) {0, 0};
 	Vector2 prev_pos = pos;
 	Vector2 vel;
+
 	float x_vel = 0;
 	float y_vel = 0;
+
 	// float max_speed = 155;
 	float max_speed = 200;
 	float acceleration = 5;
@@ -88,19 +108,21 @@ public:
 	float gravity_max = 700;
 	int health = 1;
 	int coyote = 0;
+
 	int animation_time = 0;
 	int animation_frame = 0;
 	int animation_count = 0;
 	bool animation_forward = true;
-	// int idle_animation_frame = 0;
-	// bool odd_frame = false;
+
 	bool in_air = false;
 	bool is_grounded = false;
 	bool is_truly_grounded = false;
 	int truly_grounded_counter = 0;
+
 	int index_of_platform_that_set_true_grounded_state = 0; // lol
-	// bool is_jump = true;
+
 	bool can_jump = true;
+
 	char facing = 'l';
 	// Rectangle hitbox = (Rectangle) {pos.x, pos.y, 33, 99};
 	// Rectangle hitbox = (Rectangle) {pos.x, pos.y, 50/2, 140/2};
@@ -317,6 +339,25 @@ public:
 		else if (animation_time <= 0) animation_frame--;
 	};
 };
+
+class Jump_pad {
+	Vector2 pos;
+	Texture2D texture;
+
+	int power = 100;
+
+	int animation_time = 0;
+	int animation_frame = 0;
+	int animation_count = 0;
+
+	void launch (Player *p)
+	{
+		p->y_vel -= 5000;
+	};
+
+	void animation () ;
+};
+
 
 int frame = 0;
 int global_animation_time = 0;
@@ -594,6 +635,8 @@ int main ()
 		// printf("x hitbox: %f y hitbox: %f\n", player.hitbox.x, player.hitbox.y);
 		// printf("is jump: %d in air: %d\n", player.is_jump, player.in_air);
 		// printf("is grounded: %d\n", player.is_grounded);
+		// printf("all objects array: %d\n", Game_object_hitbox_array.size());
+		// printf("platforms: %d\n", platforms.size());
 
 		// printf ("check: %d\n",
 		// 	is_in_range(
