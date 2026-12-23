@@ -6,19 +6,88 @@
 #include <fstream>
 #include <cstdio>
 
-enum object_attribute {ICE, KILL, NOCLIP, BOUNCE, PICKUP, BUTTON, HIDDEN, PUSHABLE};
-enum object_type {PLATFORM, JUMP_PAD};
+// TODO
+// 
+// game
+//	 main menu
+// 	player death
+// 		death screen
+// 	pushable boxes
+// 	weapons
+// 		bow(?)
+// 		bomb
+// 	magnet
+// 	enemies(?)
+// 	draw more characters
+// 	ui
+// 	fix level file format
+// 	fix how .pos works in Platform
+// 	rename Platform to Object 
+// 	figure out how to make objects nicely
+// 	simplify and rearange but not now 
+// 	...
+// 	
+// editor
+// 	snap to grid (works but poorly)
+// 	multi select
+// 	place objects other than platforms
+// 	place decorations
+// 	some simple ui
+// 	texture selection
+// 	UNDO
+// 	better key bindings
+// 	...
 
-// std::vector<Rectangle *> Game_object_hitbox_array; // refrences to every hitbox of all objects decorations excluded
-std::vector< std::pair<Rectangle *, int> > Game_object_hitbox_array; // refrences to every hitbox of all objects decorations excluded
+Sound sfx[5] = {0};
 
-struct Platform {
+enum object_attribute {ICE, KILL, NOCLIP, BOUNCE, PICKUP, BUTTON, HIDDEN, PUSHABLE, GRAVITY};
+// enum object_type {PLATFORM, JUMP_PAD};
+
+// struct Object_type{
+struct Attrib {
+	// int type = -1;
+	int attrib[5] = {-1};
+	bool state = false;
+	float force = 0;
+
+	int timer = 0;
+	int timer_start = 0;
+
+	bool yes_animation = false;
+	bool animation_forward = true;
+	int animation_time = 0;
+	int animation_frame = 0;
+	int animation_count = 0;
+};
+
+Attrib Jump_pad {
+	// .type = JUMP_PAD,
+	.attrib = {NOCLIP, BOUNCE},
+	// .attrib = {BOUNCE, NOCLIP},
+	.state = true,
+	.force = 1400,
+	.timer = 0,
+	.timer_start = 50,
+	.yes_animation = false,
+};
+
+// struct Object {
+struct Platform { // naah fuck it, everything will be a platform
+	int id = -1;
 	// Vector2 pos;
 	Vector2 vel;
+
 	Rectangle hitbox;
+
 	Texture2D texture;
 	Color color = WHITE;
-	int attributes[5];
+
+	int animation_time = 0;
+	int animation_frame = 0;
+	int animation_count = 0;
+
+	// int attributes[5];
+	Attrib *attributes = nullptr;
 
 	void update_pos ()
 	{
@@ -30,30 +99,66 @@ struct Platform {
 		// hitbox.x = pos.x;
 		// hitbox.y = pos.y;
 	};
+
+	void animation () 
+	{
+
+	};
 };
+
+void jump_pad_launch (float *y_vel, float *gravity_accel, Attrib *jp, Sound *sound)
+{
+	if (jp->state) {
+		// *gravity_accel = 0;
+		PlaySound(*sound);
+		*y_vel = 0;
+		*y_vel -= jp->force;
+		jp->state = false;
+		jp->timer = jp->timer_start;
+		jp->animation_frame = 0;
+		jp->yes_animation = true;
+	} //else {
+		// if (jp->timer <= 0) jp->state = true;
+	// }
+}
+
+void animate_ping_ping_once (Attrib *jp, int from, int to, int speed, bool apex)
+{
+	if (jp->yes_animation == false) return;
+
+	if (jp->animation_time == 0) {
+		// jp->animation_forward = true;
+		// if (jp->animation_frame == from) { 
+		// 	jp->animation_frame = from;
+		// 	jp->animation_forward = true;
+		// }
+		if (jp->animation_frame >= to) { 
+			jp->animation_frame = to;
+			jp->animation_forward = false;
+		}
+
+		if (jp->animation_forward) jp->animation_frame++;
+		else jp->animation_frame--;
+
+		if (jp->animation_frame < from) {
+			jp->animation_forward = true;
+			jp->yes_animation = false;
+			jp->animation_frame = 0;
+			return;
+		}
+
+		if (apex) jp->animation_time = speed * jp->animation_frame * 2;
+		else jp->animation_time = speed;
+
+	} else {
+		jp->animation_time--;
+	}
+}
 
 struct Decoration {
 	Vector2 pos;
 	Texture2D texture;
 };
-
-// class Game_object { // things like jump pads and ballz
-// 	Vector2 pos;
-// 	Vector2 vel;
-// 	Rectangle hitbox;
-// 	Texture2D texture;
-// 	int attributes[3];
-
-// 	void gravity ();
-
-// 	void update_pos ()
-// 	{
-// 		pos.x += vel.x * GetFrameTime();
-// 		pos.y += vel.y * GetFrameTime();
-// 		hitbox.x = pos.x;
-// 		hitbox.y = pos.y;
-// 	};
-// };
 
 void read_level_file (char *file_path, std::vector<Platform> *platforms)
 {
@@ -65,10 +170,16 @@ void read_level_file (char *file_path, std::vector<Platform> *platforms)
 	while (sign != EOF) {
 		if (sign == '{') {
 			fscanf(f, "%f, %f, %f, %f}\n", &tmp.x, &tmp.y, &tmp.width, &tmp.height);
-			platforms->push_back((Platform){(Vector2){0, 0}, tmp, NULL});
-
-			// Game_object_hitbox_array.push_back(&(*platforms)[index].hitbox);
-			Game_object_hitbox_array.push_back({&(*platforms)[index].hitbox, PLATFORM});
+			// platforms->push_back((Platform){(Vector2){0, 0}, tmp, nullptr});
+			platforms->push_back(
+				(Platform){
+					.vel = (Vector2){0, 0},
+					.hitbox = tmp,
+					.texture = 0,
+					.attributes = nullptr,
+					// nullptr
+				}
+			);
 
 			printf(" %%        INFO        %% added platform from level file \"%s\"\n", file_path);
 			index++;
@@ -80,7 +191,7 @@ void read_level_file (char *file_path, std::vector<Platform> *platforms)
 	// {340.000000, 500.000000, 40.000000, 20.000000}
 	//  x           y           w          h
 	//
-	// new things
+	// new TODO
 	// {type, id, 340.000000, 500.000000, 40.000000, 20.000000, <texture_name>, attributes ...}
 	// |      |   |.....................  |...................                  |
 	// |      |   > position              > size                                > object attribs like is it pushable
@@ -90,7 +201,7 @@ void read_level_file (char *file_path, std::vector<Platform> *platforms)
 
 struct Player {
 private:
-	char my_email[16] = "joe@mail.com";
+	char my_email[32] = "girlskissing@yuri.org";
 public:
 	Vector2 pos = (Vector2) {0, 0};
 	Vector2 prev_pos = pos;
@@ -155,6 +266,7 @@ public:
 
 	void gravity ()
 	{
+		if (y_vel == 0) gravity_accel = 6; // TEST DEBUG IDK
 		if (y_vel < gravity_max) y_vel += gravity_accel;
 		else y_vel = gravity_max;
 
@@ -211,6 +323,19 @@ public:
 
 	bool collision_resolution_v2 (Platform *platform, int index) {
 		if (CheckCollisionRecs(hitbox, platform->hitbox)) {
+
+			if (platform->attributes != nullptr) {
+				for (int i = 0; i < 5; i++) {
+					switch (platform->attributes->attrib[i]) {
+						case -1: break;
+						case BOUNCE: jump_pad_launch(&y_vel, &gravity_accel, platform->attributes, &sfx[std::rand() % (0 - 5)]); break;
+						case NOCLIP: break;
+						default: break;
+					}
+				}
+				return true;
+			}
+
 			bool within_x; if (
 				platform->hitbox.x > prev_pos.x
 				&&
@@ -291,11 +416,14 @@ public:
 
 	}
 
-	void collision_detection (std::vector<Platform> &platforms) { // TODO add game objects
+	void collision_detection (std::vector<Platform> &platforms) {
 		std::vector< std::pair<int, float> > possible_collisions_list;
 		for (unsigned int i = 0; i < std::size(platforms); i++) {
 			// platforms[i].color = WHITE;
-			if (CheckCollisionRecs(scanbox, platforms[i].hitbox)) { possible_collisions_list.push_back( {i, distance_from_player( &platforms[i] ) } ); /* platforms[i].color = BLUE; */ }
+			if (CheckCollisionRecs(scanbox, platforms[i].hitbox)) {
+				possible_collisions_list.push_back( {i, distance_from_player( &platforms[i] ) } ); 
+				// platforms[i].color = BLUE;
+			}
 		}
 		std::sort(possible_collisions_list.begin(), possible_collisions_list.end(),
 				[](
@@ -304,10 +432,9 @@ public:
 				) 
 				{ return a.second < b.second; }
 		);
-		bool collision_frame = false;
 
 		for (auto i : possible_collisions_list) {
-			if (collision_resolution_v2(&platforms[i.first], i.first)) collision_frame = true;
+			collision_resolution_v2(&platforms[i.first], i.first);
 		}
 	}
 
@@ -340,24 +467,6 @@ public:
 	};
 };
 
-class Jump_pad {
-	Vector2 pos;
-	Texture2D texture;
-
-	int power = 100;
-
-	int animation_time = 0;
-	int animation_frame = 0;
-	int animation_count = 0;
-
-	void launch (Player *p)
-	{
-		p->y_vel -= 5000;
-	};
-
-	void animation () ;
-};
-
 
 int frame = 0;
 int global_animation_time = 0;
@@ -366,37 +475,49 @@ int global_animation = 0;
 int main ()
 {
 	InitWindow(1000, 800, "girls kissing gaem");
-	InitAudioDevice();
 	SetTargetFPS(240);
 	SetExitKey(KEY_ESCAPE);
 
+	InitAudioDevice();
+	// Sound sfx[5] = {0};
+	sfx[0] = LoadSound("resources/sfx/goofy-spring-sound.mp3");
+	sfx[1] = LoadSound("resources/sfx/whistle-sound_o3jVX5s.mp3");
+	sfx[2] = LoadSound("resources/sfx/boing.mp3");
+	sfx[3] = LoadSound("resources/sfx/twangy.mp3");
+	sfx[4] = LoadSound("resources/sfx/timpani-boing.mp3");
+	SetMasterVolume(0.04);
 
-	// Font mona = LoadFontEx("resources/MonaspaceRadonFrozen-Regular.ttf", 20, 0, 250);
-	Font mona = LoadFontEx("resources/Px437_IBM_EGA_8x14.ttf", 20, 0, 250);
-	// Font mona = LoadFontEx("resources/Px437_Verite_9x8.ttf", 20, 0, 250);
+
+	Font mona = LoadFontEx("resources/MonaspaceRadonFrozen-Regular.ttf", 20, 0, 250);
 	// Texture2D girls_kissing = LoadTexture("resources/sprites/bokita.png");
-	Texture2D kita_idle = LoadTexture("resources/sprites/kita-new.png");
-	Texture2D nijika = LoadTexture("resources/sprites/nijika.gif");
+	Texture2D kita = LoadTexture("resources/sprites/kita-new.png");
+	// Texture2D nijika = LoadTexture("resources/sprites/nijika.gif");
 	Texture2D grass = LoadTexture("resources/sprites/grass.png");
 	Texture2D tree = LoadTexture("resources/sprites/tree.png");
-	Texture2D sunflower = LoadTexture("resources/sprites/sunflower.png");
+	// Texture2D sunflower = LoadTexture("resources/sprites/sunflower.png");
 	// Texture2D background = LoadTexture("resources/sprites/background.png");
 	Texture2D background = LoadTexture("resources/sprites/sky2.png");
 
 	// Sound sound[5] = {0};
 	// sound[0] = LoadSound("resources/sfx/stereotypical-japanese-pop.mp3");
+	// sound[0] = LoadSound("resources/sfx/goofy-spring-sound.mp3");
+	// sound[1] = LoadSound("resources/sfx/whistle-sound_o3jVX5s.mp3");
+	// sound[2] = LoadSound("resources/sfx/boing-sound.mp3");
+	// sound[3] = LoadSound("resources/sfx/twangy-boing.mp3");
+	// sound[4] = LoadSound("resources/sfx/timpani-boing.mp3");
+	// 
 	// sound[0] = LoadSound("resources/sfx/21_3.mp3");
 	// sound[1] = LoadSound("resources/sfx/bamboo-hit-sound-effect.mp3");
 	// sound[2] = LoadSound("resources/sfx/half-life-button.mp3");
 	// sound[3] = LoadSound("resources/sfx/erro-win-7_3OFHeWK.mp3");
 	// sound[4] = LoadSound("resources/sfx/fairy-dust-sfx.mp3");
-	Sound sound = LoadSound("resources/sfx/half-life-crowbar.mp3");
-	SetMasterVolume(0.02);
+	// Sound sound = LoadSound("resources/sfx/half-life-crowbar.mp3");
+	// SetMasterVolume(0.02);
 
 	Camera2D camera = {0};
 
 	Player player;
-	player.texture = kita_idle;
+	player.texture = kita;
 
 	std::vector<Platform> platforms;
 
@@ -433,9 +554,30 @@ int main ()
 	float camera_y_follow = player.pos.y + player.hitbox.height / 2;
 	// float camera_steps = 0;
 
-	// Rectangle magnet = {-50, -20, 150, 150};
+	// magnet
 	Rectangle magnet = {-100, -150, 300, 300};
-	platforms.push_back((Platform){(Vector2) {0, 0}, (Rectangle){magnet.x + magnet.width/2 - 50, magnet.y + magnet.height/2 - 10, 80, 20}, nijika});
+	platforms.push_back(
+		(Platform){
+			.vel=(Vector2) {0, 0},
+			.hitbox = (Rectangle){magnet.x + magnet.width/2 - 50, magnet.y + magnet.height/2 - 10, 80, 20}
+		}
+	);
+
+	// jump pad
+	// Attrib jp = {
+	// 	// .type = JUMP_PAD,
+	// 	.attrib = {BOUNCE, NOCLIP},
+	// };
+	Attrib jp = Jump_pad;
+	Texture2D jump_pad = LoadTexture("./resources/sprites/jump-pad.png");
+	platforms.push_back(
+		(Platform){
+			.vel=(Vector2) {0, 0},
+			.hitbox = (Rectangle){-150, 160-9, 250/5, 10},
+			.texture = jump_pad,
+			.attributes = &jp,
+		}
+	);
 
 	while (!WindowShouldClose()) {
 
@@ -515,12 +657,12 @@ int main ()
 		else if (player.is_truly_grounded && camera_y_follow > player.pos.y + player.hitbox.height / 2 + 20) camera_y_follow -= 1; // camera up
 		else if (camera_y_follow > player.pos.y + player.hitbox.height / 2 + 80) camera_y_follow -= 1; // camera up
 
-		if (CheckCollisionRecs(player.hitbox, magnet) && IsKeyDown(KEY_W)) {
-			if (player.hitbox.x + player.hitbox.width / 2 > magnet.x + magnet.width / 2) player.x_vel -= 10; 
-			if (player.hitbox.x + player.hitbox.width / 2 < magnet.x + magnet.width / 2) player.x_vel += 10; 
-			if (player.hitbox.y + player.hitbox.width / 2 > magnet.y + magnet.width / 2) { player.y_vel -= 100; } // pull up 
-			if (player.y_vel < -450) player.y_vel = -450;
-		}
+		// if (CheckCollisionRecs(player.hitbox, magnet) && IsKeyDown(KEY_W)) {
+		// 	if (player.hitbox.x + player.hitbox.width / 2 > magnet.x + magnet.width / 2) player.x_vel -= 10; 
+		// 	if (player.hitbox.x + player.hitbox.width / 2 < magnet.x + magnet.width / 2) player.x_vel += 10; 
+		// 	if (player.hitbox.y + player.hitbox.width / 2 > magnet.y + magnet.width / 2) { player.y_vel -= 100; } // pull up 
+		// 	if (player.y_vel < -450) player.y_vel = -450;
+		// }
 
 		player.update_pos();
 
@@ -555,7 +697,7 @@ int main ()
 
 		// DrawRectangleRec(player.scanbox, Color{0x00, 0xcc, 0x00, 0x44});
 		// DrawRectangleRec(player.hurtbox, Color{0xcc, 0x00, 0x00, 0x88});
-		DrawRectangleRec(magnet, Color{0x00, 0x00, 0xff, 0x55});
+		// DrawRectangleRec(magnet, Color{0x00, 0x00, 0xff, 0x55});
 
 		if (player.animation_time <= 0) { player.animation_time = 120;}
 		else player.animation_time--;	
@@ -590,12 +732,30 @@ int main ()
 			for (auto i : platforms) {
 				// DrawRectangleRec(i.hitbox, i.color);
 				platforms[index].update_pos();
+				if (platforms[index].attributes != NULL) {
+
+					animate_ping_ping_once(platforms[index].attributes, 0, 4, 3, true);
+
+					if (platforms[index].attributes->state == false) {
+						platforms[index].attributes->timer--;
+
+
+						if (platforms[index].attributes->timer <= 0) {
+							platforms[index].attributes->state = true;
+						}
+					}
+				}
 				// DrawRectangleRec(i.hitbox, Color{0x87, 0x67, 0x60, 0xff});
 				// DrawRectangleRec(i.hitbox, Color{0xff, 0xff, 0xff, 0xaa});
 				// DrawRectangleRec(i.hitbox, Color{0xaa, 0x67, 0xc2, 0xff});
 				// DrawTexturePro(i.texture, (Rectangle) {0, 0, i.hitbox.width, i.hitbox.height}, i.hitbox, Vector2 {0, 0}, 0, WHITE);
 
-				if (CheckCollisionRecs(cull, i.hitbox)) DrawTexturePro(grass, (Rectangle) {0 + global_animation * 1000, 0 + -global_animation * 20, i.hitbox.width * 10, i.hitbox.height * 10}, i.hitbox, Vector2 {0, 0}, 0, WHITE);
+				if (CheckCollisionRecs(cull, i.hitbox)) { 
+					if (i.texture.id == 0) 
+						DrawTexturePro(grass, (Rectangle) {0 + global_animation * 1000, 0 + -global_animation * 20, i.hitbox.width * 10, i.hitbox.height * 10}, i.hitbox, Vector2 {0, 0}, 0, WHITE);
+					else
+						DrawTexturePro(jump_pad, (Rectangle) {0 + 250/5 * i.attributes->animation_frame, 0, 250/5, 35}, (Rectangle){i.hitbox.x, i.hitbox.y - 26, i.hitbox.width, 35}, Vector2 {0, 0}, 0, WHITE);
+				}
 
 				// DrawTextEx(mona, TextFormat("%d %.1f %.1f\n", asdlkf, i.hitbox.x, i.hitbox.y), (Vector2){ i.hitbox.x, i.hitbox.y }, (float)mona.baseSize, 1, BLUE);
 				// DrawTextEx(mona, TextFormat("%.1f %.1f\n", i.vel.x, i.vel.y), (Vector2){ i.hitbox.x, i.hitbox.y + 20 }, (float)mona.baseSize, 1, BLUE);
@@ -618,13 +778,13 @@ int main ()
 		DrawFPS(5, 2);
 
 		DrawTextEx(mona, "GIRLS ~ KISSING! pre-pre-alpha ver 0.0.0", (Vector2){ 1.0f, 20.0f }, (float)mona.baseSize, 2, MAGENTA);
-		DrawTextEx(mona, "91rl5 ki55in9.", (Vector2){ 1.0f, 40.0f }, (float)mona.baseSize, 2, RED);
+		// DrawTextEx(mona, "91rl5 ki55in9.", (Vector2){ 1.0f, 40.0f }, (float)mona.baseSize, 2, RED);
 		DrawTextEx(mona, "girls kissing - girls kissing - girls kissing - girls kissing", (Vector2){ 1.0f, 60.0f }, (float)mona.baseSize, 2, ORANGE);
 		DrawTextEx(mona, TextFormat("x_vel %f\ny_vel %f\n", player.x_vel, player.y_vel), (Vector2){ 1.0f, 80.0f }, (float)mona.baseSize, 2, YELLOW);
 		DrawTextEx(mona, TextFormat("pos x %f pos y %f\n", player.pos.x, player.pos.y), (Vector2){ 1.0f, 180.0f }, (float)mona.baseSize, 2, RED);
 		DrawTextEx(mona, TextFormat("frame no. %d\n", frame), (Vector2){ 1.0f, 120.0f }, (float)mona.baseSize, 2, GREEN);
 		DrawTextEx(mona, TextFormat("frame time: %f\n", GetFrameTime()), (Vector2){ 1.0f, 140.0f }, (float)mona.baseSize, 2, BLUE);
-		DrawTextEx(mona, TextFormat("coyote: %d\n", player.coyote), (Vector2){ 1.0f, 160.0f }, (float)mona.baseSize, 2, PURPLE);
+		// DrawTextEx(mona, TextFormat("coyote: %d\n", player.coyote), (Vector2){ 1.0f, 160.0f }, (float)mona.baseSize, 2, PURPLE);
 
 
 		EndDrawing();
@@ -633,18 +793,9 @@ int main ()
 		// printf("prev x: %f prev y: %f\n", player.prev_pos.x, player.prev_pos.y);
 		// printf("x: %f y: %f\n", player.pos.x, player.pos.y);
 		// printf("x hitbox: %f y hitbox: %f\n", player.hitbox.x, player.hitbox.y);
-		// printf("is jump: %d in air: %d\n", player.is_jump, player.in_air);
 		// printf("is grounded: %d\n", player.is_grounded);
-		// printf("all objects array: %d\n", Game_object_hitbox_array.size());
 		// printf("platforms: %d\n", platforms.size());
-
-		// printf ("check: %d\n",
-		// 	is_in_range(
-		// 		platforms[20].hitbox.x,
-		// 		platforms[20].hitbox.x + platforms[6].hitbox.width,
-		// 		player.prev_pos.x,
-		// 		player.prev_pos.x + player.hitbox.width
-		// 	));
+		// printf("gravity acceleration %f\n", player.gravity_accel);
 	}
 	CloseWindow();
 	CloseAudioDevice();
